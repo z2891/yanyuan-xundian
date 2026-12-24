@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf7ee">
+  <meta name="description" content="燕园寻点：为北大学生整理校园地点、楼层设施与常用服务入口。找自习室、自助打印、便利店，也找到属于你的校园日常。">
+  <title>燕园寻点 · 找到校园里的下一站</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="map.css">
+  <link rel="stylesheet" href="assistant.css">
+  <script src="data.js" defer></script>
+  <script src="guides.js" defer></script>
+  <script src="photos.js" defer></script>
+  <script src="place-metadata.js" defer></script>
+  <script src="handbook-data.js" defer></script>
+  <script src="tasks.js" defer></script>
+  <script src="campus-facts.js" defer></script>
+  <script src="lookup.js" defer></script>
+  <script src="meal-planner.js" defer></script>
+  <script src="study-planner.js" defer></script>
+  <script src="print-planner.js" defer></script>
+  <script src="advisor.js" defer></script>
+  <script src="assistant.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#home" aria-label="燕园寻点首页"><img src="favicon.svg" width="34" height="34" alt=""><span>燕园寻点</span></a>
+      <nav id="main-nav" aria-label="主导航"></nav>
+      <a class="header-search" href="#search" aria-label="搜索校园地点" aria-keyshortcuts="/"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>搜索</a>
+    </div>
+  </header>
+  <div class="workspace">
+    <main id="main" tabindex="-1"></main>
+    <footer class="footer"><a class="footer-brand" href="#home">燕园寻点</a><a href="photos.html">校园影集</a><a href="#project">课程项目</a><a href="#about">关于与来源</a><button id="feedback-top" class="button text" type="button">补充地点</button></footer>
+  </div>
+  <dialog id="feedback-dialog" aria-labelledby="feedback-title"><form id="feedback-form"><div class="dialog-heading"><h2 id="feedback-title">补充地点信息</h2><button type="button" class="icon-button" data-close-dialog aria-label="关闭">×</button></div><label>地点名称<input name="place" required maxlength="80" placeholder="例如 图书馆西区二层"></label><label>补充类型<select name="type"><option>新增地点</option><option>位置或营业信息更正</option><option>插座 / 打印机 / 饮水点</option><option>其他建议</option></select></label><label>详细说明<textarea name="detail" required maxlength="2000" rows="4" placeholder="可以写下楼层、方位和观察日期"></textarea></label><p class="local-note">记录保存在当前浏览器，可导出后交给小组核实。</p><div class="form-actions"><button type="button" class="button secondary" id="export-feedback">导出本机记录</button><button class="button primary" type="submit">保存到本机</button></div></form></dialog>
+  <dialog id="photo-dialog" aria-labelledby="photo-title">
+    <header><h2 id="photo-title"></h2><form method="dialog"><button class="icon-button" aria-label="关闭照片">×</button></form></header>
+    <div class="photo-stage"></div>
+  </dialog>
+  <button type="button" id="to-start" aria-label="返回顶部" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V5m-7 7 7-7 7 7"/></svg></button>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

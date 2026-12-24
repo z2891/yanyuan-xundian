@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf7ee">
+  <meta name="description" content="从校园照片认识燕园。按地点查询教学楼、学习空间、食堂与校园景观，查看原图和出处。">
+  <title>校园影集 · 燕园寻点</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="gallery.css">
+  <script defer src="data.js"></script>
+  <script defer src="place-metadata.js"></script>
+  <script defer src="photos.js"></script>
+  <script defer src="gallery.js"></script>
+</head>
+<body class="gallery-page">
+  <a class="skip-link" href="#main">跳到影集</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html#home" aria-label="燕园寻点首页"><img src="favicon.svg" width="35" height="35" alt=""><span>燕园寻点</span></a>
+      <nav aria-label="探索燕园">
+        <a class="section-link" href="index.html#places">地点目录</a>
+        <a class="section-link" href="index.html#map">校园索引</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <header class="browse-header">
+      <div class="gallery-title">
+        <h1>校园影集</h1>
+        <output id="count" aria-live="polite" aria-atomic="true"></output>
+      </div>
+      <form class="results-toolbar" role="search" aria-label="搜索校园影集">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input id="query" name="q" type="search" placeholder="搜地点、别名或照片说明" aria-label="搜地点、别名或照片说明" aria-controls="photo-grid" maxlength="80" autocomplete="off">
+        <button type="button" id="clear" aria-label="清空搜索" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </form>
+    </header>
+    <nav class="photo-filters" aria-label="照片分类">
+      <a href="photos.html" data-section="all">全部</a>
+      <a href="photos.html?category=teaching" data-section="teaching">教学楼</a>
+      <a href="photos.html?category=study" data-section="study">自习空间</a>
+      <a href="photos.html?category=food" data-section="food">餐饮</a>
+      <a href="photos.html?category=sport" data-section="sport">运动场馆</a>
+      <a href="photos.html?category=service" data-section="service">生活服务</a>
+      <a href="photos.html?category=scenery" data-section="scenery">校园景观</a>
+    </nav>
+    <div id="photo-grid"></div>
+    <div class="empty-state" id="empty" hidden>
+      <h2>没有匹配的照片</h2>
+      <p id="suggestion"></p>
+      <button id="reset" class="button" type="button">查看全部照片</button>
+      <a id="search-site" class="button" href="index.html#search">去地点库搜索</a>
+    </div>
+    <noscript>浏览影集需要开启 JavaScript，也可在页尾下载照片来源清单。</noscript>
+  </main>
+  <footer class="footer">
+    <a class="footer-brand" href="index.html#home">燕园寻点</a>
+    <a href="downloads/照片来源清单.json" download>下载来源清单</a>
+  </footer>
+  <button type="button" id="back-top" aria-label="返回影集顶部" title="返回影集顶部" hidden>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M6 15l6-6 6 6m-6-6v11"/></svg>
+  </button>
+  <dialog id="viewer" aria-labelledby="viewer-title">
+    <header class="dialog-heading">
+      <h2 id="viewer-title" aria-live="polite"></h2>
+      <button type="button" data-dismiss autofocus aria-label="关闭大图">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <div class="viewer-stage"><img alt=""></div>
+    <div class="viewer-bar">
+      <button type="button" data-shift="-1" aria-keyshortcuts="ArrowLeft">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>上一张
+      </button>
+      <output></output>
+      <button type="button" data-shift="1" aria-keyshortcuts="ArrowRight">
+        下一张<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div id="viewer-meta">
+      <p id="caption"></p>
+      <div class="plate-links">
+        <a id="place">地点详情</a>
+        <a id="source" target="_blank" rel="noopener noreferrer">照片来源</a>
+        <a id="original" target="_blank" rel="noopener">完整原图</a>
+        <a id="save" download>下载原图</a>
+      </div>
+      <p class="plate-credit"><span id="credit"></span> <a id="license" target="_blank" rel="noopener noreferrer">许可说明</a></p>
+      <p id="dimensions"></p>
+    </div>
+  </dialog>
+</body>
+</html>
