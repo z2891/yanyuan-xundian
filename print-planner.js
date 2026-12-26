@@ -55,12 +55,14 @@
     let total=pages.length?+pages[0][1]:prev.total||0;
     const clear=pages.length>0||colors.length>0;
     let mix=clear?null:prev.mix;
-    const partial=/其中|其余|剩下|其他|余下|另外的|剩余|(?:总共|一共|总计|共计|合计|共)\d+页/.test(s) && (pages.length===2||/其中|其余|剩下|其他|余下|另外的|剩余/.test(s));
+    const limited=prev.total&&/(?:每份|每1份|每本|每份里)(?:只要|只需|只留|只保留|只有|仅有|仅需|改为|改成|改成只要)(?:\d+页(?:用|要|是|为|打|印)*[BC]|[BC]\d+页)/.test(code);
+    const subset=limited||/其中|里面|其余|剩下|余下|另外的|剩余|(?:每份|每一份|每本|每份里)有\d+[页张面]|其他(?:页|都|还是|照旧|不变)|其它(?:页|都|还是|照旧|不变)/.test(s);
+    const partial=subset||pages.length===2&&/(?:总共|一共|总计|共计|合计|共)\d+页/.test(s);
     if(pages.some(m=>+m[1]<1||+m[1]>100000) || /(?:\d+\.|[-−])\d+[页张份面]/.test(s))return {error:'页数和份数请用正整数填写。'};
     if(pages.length===1 && !prev.total && partial)return {error:'请告诉我每份的总页数，以及其中有几页彩印。'};
     if(/第\d+页|\d+至\d+页|\d+[~–—]\d+页/.test(s))return {error:'请把要打印的页码范围换成页数，例如“黑白 8 页，彩色 2 页”。'};
     if(pages.length>2 || new Set(pages.map(m=>m[2])).size>1)return {error:'请把每份的黑白页数和彩色页数分别加总，例如“黑白 8 页，彩色 2 页”。'};
-    if((pages.length===2&&partial)||(pages.length===1&&prev.total&&/其中|里面|其余|剩下|余下|剩余/.test(s))){
+    if((pages.length===2&&partial)||(pages.length===1&&prev.total&&subset)){
       const sumLast=pages.length===2&&/(?:总共|一共|总计|共计|合计|共)\d+页/.test(s.slice(s.indexOf('页')+1));
       const minor=sumLast?pages[0]:pages.at(-1), count=+minor[1];
       if(pages.length===1)total=prev.total;
@@ -118,7 +120,7 @@
     if(!fresh&&!modify)return null;
     if(!work.test(q)&&!sizing&&/吃饭|餐厅|食堂|校园卡|超市|门票|羽毛球|游泳|运动|场地|讨论|研讨|座位|论文多少|照片|拍照|自习|电影票|住房|快递/.test(q))return null;
     if(/^(?:a4|a3)?彩色打印机|彩色打印机在哪|双面打印机在哪/.test(q)&&!compute)return null;
-    if(/在读证明|成绩单|学历证明|毕业证明/.test(q))return null;
+    if(/在读证明|在学证明|学籍证明|成绩单|学历证明|毕业证明|证明自助/.test(q))return null;
     const lib=api.byId.get('library-print'),guide=api.byGuideId.get('guide-04');
     const rates=lib&&ratesFrom(lib);
     if(!rates)return null;
@@ -192,14 +194,19 @@
     }
     if(!paper)return clarify('图书馆'+(mix?'混合打印':kind+'打印')+'共 '+n+' 页，A4 约 '+money(fee('A4'))+' 元，A3 约 '+money(fee('A3'))+' 元。你要印哪种纸型？',['用 A4','改成 A3']);
     const price=rates[paper],sum=fee(paper);
+    context.cost=sum;
+    const diff=prev.cost==null?0:sum-prev.cost;
+    const delta=diff?'比上次'+(diff>0?'多':'少')+' '+money(Math.abs(diff))+' 元。':'';
     const lines=mix?'黑白 '+mix.B+' 页 × '+money(price.B)+' 元 + 彩色 '+mix.C+' 页 × '+money(price.C)+' 元':total+' 页 × '+money(price[color])+' 元';
     const formula=(copies>1?'（'+lines+'）× '+copies+' 份':lines)+' = '+money(sum)+' 元';
     const paperText=double?'双面每份约用 '+Math.ceil(total/2)+' 张纸，按 '+total+' 页计费。':unit==='张'?'按每张印一面估算。':'';
     const compare=(colorNeeded&&budget!=null&&sum>budget)?'全改黑白约 '+money(n*price.B)+' 元。':'';
     cards.push({title:paper+' '+(mix?'混合文印':kind)+' · 共 '+n+' 页',detail:formula,tag:'计价明细',href:guide.url},location);
     const quantityText=per?people+' 人每人 '+per+' 份，共 '+copies+' 份，每份 '+total+' 页':total+' 页印 '+copies+' 份';
-    const answer='图书馆 '+paper+' '+(mix?'混合文印':kind)+'，'+quantityText+'，参考价 '+money(sum)+' 元。'+(per&&people>1?'每人 '+money(sum/people)+' 元。':'')+budgetText(sum)+compare+paperText+'实际以设备显示为准。';
+    const settings=mix?.B&&mix?.C?'请把黑白页和彩色页分开提交，分别选择打印模式。整份选彩色时，黑白页也按彩色收费。':'';
+    const answer='图书馆 '+paper+' '+(mix?'混合文印':kind)+'，'+quantityText+'，参考价 '+money(sum)+' 元。'+delta+(per&&people>1?'每人 '+money(sum/people)+' 元。':'')+budgetText(sum)+compare+paperText+settings+'实际以设备显示为准。';
     return finish(answer,[color==='B'?'改成彩色呢？':'全改成黑白呢？','换成 '+(paper==='A4'?'A3':'A4')+' 呢？','怎么提交文件？']);
   }
+  window.printRates=ratesFrom;
   window.printPlanner=printPlanner;
 })();

@@ -137,6 +137,20 @@
       return finish('我只能查校园地点和服务，手头的资料无法回答这个问题。',samples);
     if (/身份证|学生证|银行卡|借记卡|信用卡|公交卡/.test(query) && !/校园卡/.test(query))
       return finish('没有查到这类证件的办理信息。校园卡服务窗口只适用于校园卡相关问题。',samples);
+    if(/订餐|订饭|预订工作餐|食堂电话|餐厅电话|订桌|订工作餐/.test(query)){
+      const canteens=realPlaces.filter(x=>x.orderPhones&&query.includes(x.name.slice(0,2)));
+      if(canteens.length){
+        const lines=canteens.map(x=>{
+          details(x.id);
+          const options=Object.entries(x.orderPhones);
+          const wanted=options.filter(([name])=>['一层','二层','三层','工作餐','桌餐','勺园'].some(k=>name.includes(k)&&query.includes(k)));
+          return x.name+' · '+(wanted.length?wanted:options).map(([name,phone])=>name+' '+phone).join('，');
+        });
+        official('guide-14');
+        context.id=canteens[0].id;context.topic='food';
+        return finish(lines.join('。')+'。仅限校内订餐，请电话确认餐段和取餐地点。',['全部食堂订餐电话']);
+      }
+    }
     const requestedGuide=guides.find(x=>[q,raw].includes(normalize(x.title)))||
       byGuideId.get([[/订餐电话|食堂电话/,'guide-14'],[/餐饮校园卡/,'guide-15'],[/无线网|wifi|校园网/,'guide-16'],[/邮箱|邮件/,'guide-17'],[/网盘/,'guide-18'],[/数据库/,'guide-06'],[/续借/,'guide-03'],[/查书|馆藏/,'guide-07']].find(([re])=>re.test(q))?.[1]);
     if (requestedGuide) {
@@ -157,9 +171,119 @@
         return finish('站内收录了 '+records.length+' 处'+name+'，包括'+records.slice(0,5).map(x=>x.name).join('、')+'等。'+(category==='food'?'各楼层供餐时段可能不同。':''),category==='food'?['农园晚餐到几点？','晚上哪里有夜宵？']:category==='sport'?['哪里打羽毛球？','游泳馆在哪？']:['理教308在哪？','怎么查空教室？']);
       }
     }
-    if (mode==='water') {
-      steps('repair');
-      return finish('还没有逐楼核实的饮水机位置，建议问楼内值班台。若设备有故障，请记下楼层和附近房号再报修。',['设施怎么报修？']);
+    const priority=site.queryPlan(raw);
+    const hits=(priority.ids||[]).map(id=>byId.get(id)).filter(Boolean);
+    if(priority.special==='libraryFacilities'||mode==='libraryFacilities'){
+      const lib=byId.get('library'),level=priority.level||plan.level||'';
+      const listed=/^[1-4]F$/.test(level);
+      context.id=lib.id;context.topic='facilities';context.floor=listed?level:'';
+      const type=priority.type||plan.type||'water';
+      const row=lib.floors.find(f=>f.level===level)?.items.find(i=>i.type===type);
+      context.facility=type;context.spot=row?.location||'';
+      details(lib.id,level&&row?'查看'+floorNo(level)+'位置':lib.name,{floor:context.floor,spot:context.spot});
+      official(lib.action);
+      const intro=row?'在馆内楼层图选'+floorNo(level)+'。'+row.name+'在'+row.location+'。'+(row.note||''):
+        level?'我没有查到'+floorNo(level)+'的设施位置。请对照馆内楼层图。':
+        '图书馆一至四层的楼层图都标有饮水机、电梯和无障碍卫生间。'+(lib.facilities?.[type]?sentence(lib.facilities[type]):'告诉我楼层，可以细查方位。');
+      return finish(intro,[level==='2F'?'那三楼呢？':'那二楼呢？','图书馆综合服务台在哪？','图书馆几点闭馆？']);
+    }
+    if(priority.special==='publicFacility'&&hits.length){
+      const type=priority.type;
+      const lines=hits.slice(0,3).map(x=>{
+        const f=x.floors?.find(f=>f.items?.some(i=>i.type===type));
+        const spot=f?.items.find(i=>i.type===type)?.location;
+        details(x.id,undefined,{floor:f?.level,spot});
+        return x.name+' · '+x.facilities[type];
+      });
+      link('在地图上看全部位置',hrefFor('map',{layer:type}));
+      context.id=hits.length===1?hits[0].id:'';
+      return finish(lines.join('。')+'。',type==='restroom'?['图书馆二层无障碍卫生间在哪？']:['附近哪里有便利店？']);
+    }
+    if (mode==='water'&&!/坏|维修|报修|故障|漏水|停水/.test(raw))
+      return finish('暂未查到这里的饮水机位置，可以问楼内值班台。图书馆的饮水点可在馆内楼层图上查到。',['图书馆饮水机在哪？']);
+    if(byId.has('library-id')&&(priority.ids?.includes('library-id')||/借书证|读者证|图书证|证卡处|图书遗失|图书赔偿|赔书|丢书|借的书丢|图书丢了/.test(raw))&&!/校园卡|饭卡/.test(raw)){
+      const desk=byId.get('library-id');
+      context.id=desk.id;context.topic='libraryService';details(desk.id);official(desk.source);
+      const issue=/证/.test(raw)?'办理或补办读者证件，可以先向证卡处确认所需材料。':'借阅的图书遗失，可以去证卡处咨询图书赔偿。';
+      return finish(issue+'窗口在'+desk.address+'，'+sentence(desk.hours),['图书馆借还总台在哪？']);
+    }
+    if(!printWord.test(raw)&&/电子(?:期刊|报纸|报刊|书(?!包))|报刊|过刊|报纸|地方志|看报|数据享阅厅/.test(raw)){
+      const digital=/电子(?:期刊|报纸|报刊|书)|数据享阅厅/.test(raw);
+      const room=hits.find(h=>h.id===(digital?'library-data':'library-409'));
+      if(!digital&&priority.special==='unknownFloor'&&byId.has('library-409')){
+        const alt=byId.get('library-409');
+        context.id=alt.id;context.topic='libraryService';details(alt.id);official(alt.source);
+        return finish('没查到你指定位置的报刊阅览室。可改去'+alt.address+'，'+sentence(alt.hours)+alt.summary,['图书馆哪里查电子报纸？']);
+      }
+      if(room){
+        context.id=room.id;context.topic='libraryService';context.floor=digital?'1F':'4F';
+        details(room.id);official(room.action||room.source);official('guide-01');
+        const intro=digital?'可先打开数据库导航在线检索。到馆查阅可去数据享阅厅，位于':'报刊与过刊阅览室在';
+        return finish(intro+room.address+'，'+sentence(room.hours)+(digital?'':room.summary),
+          [digital?'图书馆纸质报刊在哪看？':'图书馆哪里查电子报纸？','图书馆几点闭馆？']);
+      }
+    }
+    if (priority.special==='certTerminal'||/成绩单|在读证明|在学证明|在校证明|学籍证明|预毕业证明|证明打印|自助终端/.test(raw)){
+      const machines=hits.filter(h=>h.id.startsWith('cert-'));
+      const manual=byId.get('dean-office');
+      const fallback=realPlaces.filter(h=>h.id.startsWith('cert-'));
+      if(fallback.length){
+        const target=priority.special==='certTerminal'?machines:machines.length?machines:fallback;
+        context.id=target[0]?.id||manual?.id||'';
+        context.topic='cert';
+        const pick=/取件|领取|自取|怎么领|去哪领|哪里领|哪儿领/.test(raw);
+        if(manual&&(pick||/电子|线上|在线|网上|网申|人工|柜台|窗口/.test(raw))&&!/研究生|硕士|博士/.test(raw)){
+          context.id=manual.id;details(manual.id);official(manual.action);official(manual.source);steps('cert');
+          if(/电子|线上|在线|网上|网申/.test(raw)&&!pick)
+            return finish('在校本科生可在学生网上服务中心申请电子件，提交前核对材料类型、语言和接收邮箱。纸质件如需自取，请按系统通知到'+manual.address+'领取。',['纸质成绩单怎么领？','二教哪里能开成绩单？']);
+          const times=manual.timetable.rows;
+          return finish('本科生到'+manual.address+'办理。学期内'+times[0].join(' ')+'，'+times[1].join(' ')+'。'+(pick?manual.note:times[2].join(' ')+'。'),['电子成绩单如何办理？','本科成绩单收费吗？']);
+        }
+        const requested=priority.q?.match(/([一二三123])(?:楼|层|f)/)?.[1];
+        const level=requested?(Number(requested)||'〇一二三'.indexOf(requested))+'F':'';
+        const addresses=target.slice(0,2).map(h=>{
+          const floor=h.floors?.find(f=>f.level===level);
+          if(floor)context.floor=floor.level;
+          details(h.id,undefined,floor?{floor:floor.level}:{});
+          return floor?h.name.replace('学生证明自助终端','')+floor.items.map(i=>i.location).join('、'):h.address;
+        });
+        if(manual)details(manual.id);
+        official('guide-23');steps('cert');
+        const terminals=addresses.length?'校方早期目录列有'+addresses.join('、')+'，具体机位请现场核实。':'该位置未查到证明终端记录。';
+        const counter=manual?'本科生也可查教务部申办说明，到'+manual.address+'办理或按约定时间取件。':'';
+        const fees=/多少|收费|免费|价格|钱/.test(raw)?'教务部的本科办理说明中，纸质件前 2 份免费，第 3 份起每份 10 元。':'';
+        const lead=/研究生|硕士|博士/.test(raw)?'研究生请先按研究生院规定确认终端是否支持所需业务。':/要带|需要什么|带什么/.test(raw)?'用自助终端请带校园卡，先核对材料类型、语言和份数。':'在校本科生可用教务自助终端办成绩单和在学证明。';
+        return finish(lead+terminals+(/研究生|硕士|博士/.test(raw)?'':counter+fees),['二教哪里能开成绩单？','本科成绩单收费吗？','如何人工办理成绩单？']);
+      }
+    }
+    if(priority.special==='cashTopup'||/现金充值|校园卡充值机|饭卡充值机/.test(raw)){
+      const outlets=hits.filter(h=>h.id==='card-ry'||h.id==='card-28');
+      if(priority.special!=='cashTopup'&&!outlets.length)outlets.push(...realPlaces.filter(h=>/^card-(?:ry|28)$/.test(h.id)));
+      context.id=outlets[0]?.id||'';context.topic='card';
+      for(const h of outlets)details(h.id);
+      official('guide-21');steps('card');
+      return finish(outlets.length?'校园卡现金充值机在'+outlets.map(h=>h.address).join('或')+'。接收 50、100 元纸币，设备公示时段为 05:30–24:00，进楼时间请另行确认。':'这栋楼暂未查到现金充值机。可先查看校园卡线上充值方式。',['校园卡怎么线上充值？','理科一号楼的现金充值机在哪？']);
+    }
+    if((priority.special==='pcRoom'||/公共上机|上机自习/.test(raw))&&byId.has('pc-room')){
+      const pc=byId.get('pc-room');
+      context.id=pc.id;context.topic='pc';context.floor=priority.level||'';context.spot=priority.spot||'';
+      details(pc.id,pc.name,{floor:context.floor,spot:context.spot});official(pc.action||pc.source);
+      if(priority.special==='pcRoom'&&!hits.length||!context.spot&&/\d{3,4}[a-z]?号?机房|机房\d{3,4}/.test(raw))
+        return finish('没查到符合这个楼层或编号的机房。请核对机房号或完整门牌，例如 1 号机房的门牌是 1258S。',['机房有哪些？']);
+      const floor=pc.floors.find(f=>f.level===context.floor);
+      const row=floor?.items.find(i=>i.location===context.spot);
+      const selected=priority.labNumbers?.length?priority.labNumbers:floor?.items.map(i=>i.location);
+      const where=floor?'理科一号楼'+floor.name:'计算中心公共机房在'+pc.address;
+      const detail=row?row.location+'，'+row.note+'。':(selected?selected.join('、')+'。':'')+'桌面设有笔记本电源插口。';
+      const use=/上机|用电脑|没带电脑|借电脑|登录|软件|office|matlab|pycharm|vscode|visualstudio|windows11|怎么用/.test(raw)?pc.summary:'';
+      const hours=/周末|假期|假日|寒假|暑假|值班/.test(raw)?pc.note:'先看排课，我查不到实时空位。';
+      return finish(where+'，'+detail+use+sentence(pc.hours)+hours,['1 号机房在哪里？','机房周末开放吗？','机房怎么登录？']);
+    }
+    if((priority.ids?.includes('power-28')||/宿舍购电|购电窗口|宿舍电费|宿舍交电费|宿舍缴电费/.test(raw))&&byId.has('power-28')){
+      const outlet=byId.get('power-28');context.id=outlet.id;context.topic='dormPower';details(outlet.id);official(outlet.action||outlet.source);
+      const help=/困难|失败|问题|联系|电话|咨询|绑不了|不成功|没到账/.test(raw)?outlet.note:'';
+      const price=/多少钱|几块|价格|单价|电价/.test(raw)?'我查不到当前电价，请以缴费页面显示为准。':'';
+      return finish(price+outlet.summary+'窗口在 '+outlet.address+'，'+sentence(outlet.hours)+help,['宿舍购电咨询电话是多少？']);
     }
     if (plan.task==='repair') {
       steps('repair');official('campus-repair-guide');official('guide-27');
@@ -254,7 +378,14 @@
       const hint=needAvailability?'我看不到实时占用，请在教务查询里选好日期和节次。':power?'没有座位级插座位置。'+(p.power||''):'';
       return finish(p.name+floor.name+'，'+site.roomSummary(floor,plan.room)+'。'+hint,['怎么查空教室？',p.name+'有插座吗？']);
     }
-    if (mode==='unlisted'||mode==='unlistedLevel') {
+    if(mode==='roomMismatch'&&p){
+      const listed=p.floors.find(f=>f.rooms?.some(r=>r.number===plan.room));
+      if(listed){
+        context.floor=listed.level;direct();official('guide-24');
+        return finish('楼层和房号不一致。教室目录显示'+p.name+' '+plan.room+' 教室在'+listed.name+'，请核对课表中的楼名和房号。');
+      }
+    }
+    if (mode==='unlisted'||mode==='unlistedLevel'||mode==='roomMismatch') {
       if(p) details(p.id);
       official('guide-24');
       return finish('现有教室目录中没有对应房号或楼层，请核对课表中的教学楼和三位房号。',['理教308在哪？','怎么查空教室？']);
@@ -276,11 +407,11 @@
           if (/东区|东馆/.test(q)) return finish('图书馆东区的插座位置尚未核实。西区研修专座配有桌面电源，限符合条件的预约读者使用。',['图书馆研修专座怎么预约？']);
           return finish('图书馆'+p.address+'的研修专座配有桌面电源，面向硕博二年级及以上学生和教师，需预约。'+(/预约|选座/.test(query)?p.note:timing?p.hours+'。':''),['理教有插座吗？','怎么查空教室？']);
         }
-        return finish(p.name+'，'+p.power,['怎么查空教室？','图书馆有插座吗？']);
+        return finish(p.name+'，'+sentence(p.power||p.facilities?.socket),['怎么查空教室？','图书馆有插座吗？']);
       }
       context.id='';
-      details('lijiao');details('library-desk');official('guide-02');
-      return finish('一教至四教和理教的教室、走廊有插座，具体座位请现场查看。图书馆西区研修专座有桌面电源，限符合条件的预约读者使用。',['图书馆研修专座怎么预约？','怎么查空教室？']);
+      details('lijiao');details('pc-room');details('library-desk');official('guide-02');
+      return finish('就近看一教、二教、三教和理教的教室、走廊，具体插座请现场查看。带笔记本可以去理科一号楼二、三层公共机房，桌面有电源，限学期内工作日 08:00–21:30 未排课时段。图书馆西区研修专座有桌面电源，限符合条件的预约读者使用。',['机房在哪儿？','图书馆研修专座怎么预约？','怎么查空教室？']);
     }
     if (discussion.test(query)||['library-seminar','erjiao-rooms','sijiao-rooms','place-old-geo'].includes(p?.id)) {
       const room=byId.get('library-seminar');

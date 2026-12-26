@@ -3,10 +3,14 @@
   'use strict';
   const examples=['周五晚 7 点，5 人讨论两小时，想用白板','晚上九点半下课，农园和家园选哪家？','图书馆印 12 页 A4 黑白，3 份多少钱？','二教能找到坐得下 40 人、排椅能挪的教室吗？','在图书馆先打印，再找个安静的地方自习','从一教出发，附近哪儿能打印？'];
   const icons=['chat','food','print','school','book','pin'];
-  const modes={meals:'供餐时段对比',studyplan:'空间筛选',printplan:'文印估算',near:'图上位置对比',visit:'开放日核对',several:'安排顺序',compare:'地点对比'};
+  const modes={journey:'行程安排',meals:'供餐时段对比',studyplan:'空间筛选',printplan:'文印估算',near:'图上位置对比',visit:'开放日核对',several:'安排顺序',compare:'地点对比'};
   let carousel=0;
-  const safeLink=href=>/^#(?:place\/[\w-]+|assistant(?:\/[\w-]+)?|places|guides|map|search)(?:\?|$)/.test(href)||/^https:\/\/(?:[\w-]+\.)*pku\.edu\.cn\//i.test(href);
-  const attr=href=>' href="'+escapeText(href)+'"'+(href.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':'');
+  const safeLink=href=>typeof href==='string'&&href.length<=2048&&!/[\x00-\x1f\\]/.test(href)&&
+    (/^#(?:place\/[\w-]+|assistant(?:\/[\w-]+)?|places|guides|map|search)(?:\?|$)/.test(href)||/^https:\/\/(?:[\w-]+\.)*pku\.edu\.cn\//i.test(href));
+  const withOrigin=href=>/^#place\//.test(href)&&!/[?&]from=/.test(href)?href+(href.includes('?')?'&':'?')+'from=%23assistant':href;
+  const attr=href=>' href="'+escapeText(withOrigin(href))+'"'+(/^https:/i.test(href)?' target="_blank" rel="noopener noreferrer"':'');
+  const sensitive=text=>Boolean(pass&&text.includes(pass))||/(?:\d[ -]?){8,}|sk-[\w-]{12,}|[\w.-]+@[\w.-]+\.[a-z]{2,}|(?:密码|验证码|口令)\s*(?:是|[:：=])|[\x00-\x08\x0b-\x1f]/i.test(text);
+  const clip=(s,n)=>s.slice(0,n).replace(/[\uD800-\uDBFF]$/,'');
   const endpoint=new URL('api/campus',location.href);
   // 仅随包服务会在首页声明接口。双击 HTML 或静态托管时，保留本机查询和腾讯云直达入口。
   const secure=!!document.querySelector('meta[name="campus-api"][content="same-origin"]') &&
@@ -43,7 +47,7 @@
           <button type="button" data-ask="access" aria-controls="yy-access" aria-expanded="false" hidden>解锁在线问答</button>
         </div>
         <div id="yy-access" data-ask="panel" hidden>
-          <p id="yy-access-help">使用腾讯云版的小组口令。在线提问会经本服务发往腾讯云，由 DeepSeek 分析。两版共用每天 30 次、每分钟 6 次的额度。</p>
+          <p id="yy-access-help">使用腾讯云版的小组口令。在线提问和最近三轮问答摘要会经本服务转给腾讯云，由 DeepSeek 分析。两版共用每天 30 次、每分钟 6 次的额度。</p>
           <form data-ask="unlock" aria-label="解锁在线问答" autocomplete="off">
             <input type="password" data-ask="pass" placeholder="输入小组口令" aria-label="小组口令" aria-describedby="yy-access-help yy-access-status" required disabled maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go">
             <button type="submit" data-ask="verify">解锁</button>
@@ -53,16 +57,19 @@
       </div>
     </section>`;
   const reasons={
-    day:'今日模型次数已用完',minute:'提问较多，请稍后再试',upstream:'在线服务暂时不可用',
-    unavailable:'在线服务暂时不可用',context:'先前的条件较多，保留原有筛选',incomplete:'模型未完成回答',
-    checked:'模型建议未通过资料核对',timeout:'在线请求超时',stopped:'已停止等待',scope:'',search:'未连接在线问答',locked:'口令已失效，请重新解锁'
+    day:'今天的 30 次在线额度已用完，北京时间零点恢复。',minute:'本分钟在线请求已满，下一分钟可再试。',attempts:'口令尝试过多，请等一分钟再解锁。',
+    upstream:'暂时连不上在线助手，请稍后重试。',unavailable:'在线助手暂时不可用，请稍后重试。',
+    context:'当前条件与上次的资料未能对应，请把关键条件放在一起再问。',incomplete:'在线回答未完成，可以把问题分成两步再试。',
+    checked:'在线建议与校园记录有出入，请先核对下方资料。',unverified:'现有记录不足以核实在线建议。可以补充具体地点或时间，再查一次。',
+    timeout:'等候超时，稍后可重试。',stopped:'已停止等待。',scope:'这个问题超出了现有校园资料的范围。',
+    search:'这次无法连接站内索引，请刷新后重试。',locked:'口令已失效，请重新解锁。',invalid:'问题或上下文无法识别，请精简后再问。'
   };
   const seconds=ms=>Math.max(0,ms/1000).toFixed(1)+' 秒';
   const onlineNow=()=>secure&&!!pass&&preference!=='local';
   function status(){
     if(!el('root'))return;
-    el('mode').textContent=onlineNow()?'站内资料 + DeepSeek':'站内资料';
-    el('note').textContent=!onlineNow()?'仅在本机查找，问题不会上传。':preference==='deep'?'校园问题由 DeepSeek 分析，请勿输入隐私。':'复杂问题由 DeepSeek 分析，请勿输入隐私。';
+    el('mode').textContent=pass?(preference==='local'?'仅查站内 · 在线已解锁':'在线已解锁 · DeepSeek'):'站内资料';
+    el('note').textContent=!onlineNow()?'仅在本机查找，问题不会上传。':preference==='deep'?'每轮深度分析用 1 次额度，通常需要更久。':'每轮在线问答用 1 次额度，最多参考前三轮。';
     el('cloud').hidden=secure&&available;
     el('access').hidden=!secure||!available;
     el('access').textContent=pass?'退出在线问答':el('panel').hidden?'解锁在线问答':'收起';
@@ -122,38 +129,43 @@
       }
     }
   }
+  const isHelp=t=>t?.result?.context?.topic==='help';
+  const noMatch=t=>/没有查到可靠答案|没查到符合这组|馆内目录没有匹配/.test(t.result.answer);
   function attribution(t){
-    if(t.waiting)return '<div class="yy-attribution yy-working" role="status"><span>正在请求 DeepSeek 深度思考</span><time data-ask="timer" aria-hidden="true">'+seconds(performance.now()-t.start)+'</time></div>';
+    if(t.waiting)return '<div class="yy-attribution yy-working" role="status"><span>'+(t.deep?'DeepSeek 正在深入分析':'正在查询校园资料并整理建议')+'</span><time data-ask="timer" aria-hidden="true">'+seconds(performance.now()-t.start)+'</time></div>';
     const local=t.result.deliberate?'方案对比':modes[t.result.context?.topic]||'';
-    const source=t.mode==='local'?(t.reason?'站内资料':'站内直查')+(local?' · '+local:''):'DeepSeek'+(t.thinking?' 深度思考':'')+(t.mode==='planned'?' · 需求解析':t.mode==='weighed'?' · 选择建议':t.mode==='clarify'?' · 补充条件':'');
-    const timing=Number.isFinite(t.elapsedMs)?'<time>请求用时 '+seconds(t.elapsedMs)+'</time>':'';
-    const reason=reasons[t.reason];
-    return '<div class="yy-attribution"><span>'+escapeText(source)+'</span>'+timing+'</div>'+(reason?'<div class="yy-note">'+escapeText(reason)+'，以下为站内结果。</div>':'');
+    if(t.mode==='local'){
+      const source=isHelp(t)?'使用帮助':t.reason?(noMatch(t)?'在线问答提示':'本次使用站内资料'):'站内直查'+(local?' · '+local:'');
+      const reason=reasons[t.reason];
+      return '<div class="yy-attribution">'+source+'</div>'+(reason?'<div class="yy-note">'+escapeText(reason)+'</div>':'');
+    }
+    const label=t.mode==='clarify'?'确认需求':t.mode==='planned'?'需求解析':t.mode==='weighed'?'方案比较':t.thinking&&t.deep?'深度思考':'在线回答';
+    return '<div class="yy-attribution"><span>DeepSeek · '+label+'</span><time>用时 '+seconds(t.elapsedMs)+'</time></div>';
   }
+  const validItem=c=>c&&typeof c.title==='string'&&!!c.title.trim()&&safeLink(c.href);
   function line(t){
-    const options=(t.result.cards||[]).filter(c=>c.title&&c.href&&safeLink(c.href)).slice(0,3);
-    const tiles=options.map((c,index)=>{
+    const question='<div class="yy-question">'+escapeText(t.q)+'</div>';
+    const head='<article class="yy-exchange">'+question+attribution(t);
+    if(t.waiting)return head+'</article>';
+    const view=t.view||t.result;
+    const options=isHelp(t)||t.mode==='clarify'?[]:(view.cards||[]).filter(validItem).slice(0,3);
+    const tiles=options.map(c=>{
       const extra=/^#place\/([\w-]+)/.exec(c.href);
       const map=extra&&window.YANYUAN_PLACE_METADATA?.mapPoints;
       const point=map&&(map[extra[1]]||map[window.YanAssistant.parent?.(extra[1])]);
-      const sub=point?'<a class="yy-map" href="#map?focus='+extra[1]+'" aria-label="在校园图中查看'+escapeText(c.title)+'">'+window.YanAssistant.icon('pin')+'定位</a>':'';
+      const args=new URLSearchParams(c.href.split('?')[1]||'');
+      const focus=new URLSearchParams({focus:extra?.[1]||''});
+      for(const key of ['room','floor','spot'])if(args.get(key))focus.set(key,args.get(key));
+      const sub=point?'<a class="yy-map" href="#map?'+escapeText(focus.toString())+'" aria-label="在校园图中查看'+escapeText(c.title)+'">'+window.YanAssistant.icon('pin')+'定位</a>':'';
       return '<div class="yy-rec"><a class="yy-open"'+attr(c.href)+'><div class="yy-choice"><strong>'+escapeText(c.title)+'</strong><span>'+escapeText(c.tag||'')+'</span></div><div class="yy-fact">'+escapeText(c.detail)+'</div></a>'+sub+'</div>';
     }).join('');
-    const links=t.result.links.filter(l=>!options.some(c=>c.href===l.href)&&safeLink(l.href)).map(l=>{
-      const ext=/^https:\/\/(?:[\w-]+\.)*pku\.edu\.cn\//i.test(l.href);
-      if(!ext&&!l.href.startsWith('#'))return '';
-      return '<a href="'+escapeText(l.href)+'"'+(ext?' target="_blank" rel="noopener noreferrer"':'')+'>'+escapeText(l.title)+(ext?'<span aria-label="校方网站"> ↗</span>':'')+'</a>';
+    const links=(view.links||[]).filter(l=>validItem(l)&&!options.some(c=>c.href===l.href)).slice(0,4).map(l=>{
+      const ext=/^https:/i.test(l.href);
+      return '<a'+attr(l.href)+'>'+escapeText(l.title)+(ext?'<span aria-label="校方网站"> ↗</span>':'')+'</a>';
     }).join('');
-    const attributionRow=attribution(t);
-    const question='<div class="yy-question">'+escapeText(t.q)+'</div>';
-    let body='<p>'+escapeText(t.answer)+'</p>';
-    if(t.waiting){
-      const unknown=/没有查到可靠答案|没查到符合这组|馆内目录没有匹配/.test(t.result.answer);
-      body=unknown?'':'<details class="yy-check"><summary>查看站内初筛结果</summary>'+body+'</details>';
-    }else if(t.mode!=='local'&&t.result.answer!==t.answer&&!['planned','clarify'].includes(t.mode)){
-      body+='<details class="yy-check"><summary>核对站内资料</summary><p>'+escapeText(t.result.answer)+'</p></details>';
-    }
-    return '<article class="yy-exchange">'+question+attributionRow+body+(tiles?'<div class="yy-results">'+tiles+'</div>':'')+'<div class="yy-refs">'+links+'</div></article>';
+    const body=t.reason&&noMatch(t)?'可以告诉我你从哪儿出发、想办什么事，或直接输入地点名称查找。':t.answer;
+    const journey=window.YanAssistant.journeyView?.(view.journey||t.result.journey)||'';
+    return head+'<p>'+escapeText(body)+'</p>'+journey+(tiles?'<div class="yy-results">'+tiles+'</div>':'')+'<div class="yy-refs">'+links+(window.YanAssistant.refine?.(t.result)||'')+'<button type="button" data-yy-copy>复制回答</button></div></article>';
   }
   function paint(scroll=true){
     const root=el('root');if(!root)return;
@@ -164,8 +176,8 @@
     log.hidden=!last;
     log.innerHTML=turns.map(line).join('');
     el('try').hidden=!!last;
-    const choices=last?[...last.result.followups]:examples.slice(carousel,carousel+3);
-    if(last?.result.computed && !last.result.deliberate && (last.result.cards?.length||0)>1 && (onlineNow() || ['studyplan','meals','printplan'].includes(last.result.context?.topic)))choices.splice(1,0,'帮我权衡一下');
+    const choices=last?[...((last.view||last.result).followups||[])]:examples.slice(carousel,carousel+3);
+    if(last?.result.computed && !last.view && !isHelp(last) && !last.result.deliberate && (last.result.cards?.length||0)>1 && (onlineNow() || ['studyplan','meals','printplan'].includes(last.result.context?.topic)))choices.splice(1,0,'帮我权衡一下');
     if(last&&choices.length>3)choices.length=3;
     el('examples').innerHTML=choices.map((q,i)=>'<button type="button" data-prompt="'+escapeText(q)+'">'+(last?'':window.YanAssistant.icon(icons[carousel+i]))+'<span>'+escapeText(q)+'</span></button>').join('');
     el('examples').hidden=!!pending||!choices.length;
@@ -188,25 +200,48 @@
     if(clear){turns=[];draft='';el('input').value='';el('input').setCustomValidity('');resize(el('input'))}
     paint();el('input').focus({preventScroll:true});
   }
+  // 只传本次解锁期间真实的在线问答。使用帮助不打断任务，站内提问、未完成的回复不转发。
+  function conversation(q){
+    const data={agent:2,question:q,previous:[],replies:[],preference};
+    const encoder=new TextEncoder();
+    for(let i=turns.length-1;i>=0&&data.previous.length<3;i--){
+      const turn=turns[i];
+      if(isHelp(turn))continue;
+      if(!turn.online||turn.mode==='local'||turn.reason||sensitive(turn.q))break;
+      const summary=clip(turn.answer.replace(/\s+/g,' ').trim(),150);
+      if(!summary||sensitive(turn.answer))break;
+      data.previous.unshift(turn.q);
+      data.replies.unshift(summary);
+      if(encoder.encode(JSON.stringify(data)).length>4096){
+        data.previous.shift();data.replies.shift();break;
+      }
+    }
+    return data;
+  }
+  function serverView(data){
+    const followups=Array.isArray(data.followups)?data.followups.filter(x=>typeof x==='string'&&x.trim()&&x.length<=180&&!sensitive(x)):[];
+    return {
+      journey:data.journey,
+      cards:Array.isArray(data.cards)&&data.mode!=='clarify'?data.cards.filter(validItem).slice(0,3):[],
+      links:Array.isArray(data.links)&&data.mode!=='clarify'?data.links.filter(validItem).slice(0,4):[],
+      followups:[...new Set(followups.map(x=>x.trim()))].slice(0,3)
+    };
+  }
   async function send(text){
-    const q=text.trim().slice(0,180);
+    const q=clip(text.trim(),180);
     if(pending||!q)return;
-    if((pass&&q.includes(pass))||/(?:\d[ -]?){8,}|sk-[\w-]{12,}|[\w.-]+@[\w.-]+\.[a-z]{2,}|密码是|验证码是|口令是/i.test(q)){el('input').setCustomValidity('请删除学号、联系方式或密钥后再提问');el('input').reportValidity();return}
     const input=el('input');
+    if(sensitive(q)){input.setCustomValidity('请删除学号、联系方式或密钥后再提问');input.reportValidity();return}
     input.value='';input.setCustomValidity('');draft='';resize(input);
     const online=onlineNow();
-    const prior=turns.at(-1);
-    // 切回在线模式后不向服务端传送仅站内的提问。
+    const prior=[...turns].reverse().find(turn=>!isHelp(turn));
     const result=window.campusLookup(q,online&&!prior?.online?null:prior?.result);
-    const route=window.campusLookup.route(q,result,online?preference:'local');
-    const previous=[];
-    for(const turn of [...turns].reverse()){
-      if(!turn.online||previous.length===3)break;
-      if(!turn.result.deliberate)previous.unshift(turn.resolved||turn.q);
-    }
-    const t={q,online,result,answer:result.answer,mode:'local',waiting:online&&route==='deep',start:performance.now()};
+    const route=window.campusLookup.route(q,result,online?preference:'local',2);
+    const waiting=online&&result.context?.topic!=='help'&&(route==='deep'||route==='agent');
+    const payload=waiting?conversation(q):null;
+    const t={q,online:waiting,result,answer:result.answer,mode:'local',waiting,deep:preference==='deep',start:performance.now()};
     turns.push(t);if(turns.length>12)turns.shift();
-    if(!t.waiting){paint();return}
+    if(!waiting){paint();return}
     const ctrl=new AbortController();
     pending=ctrl;paint();
     const timer=setTimeout(()=>ctrl.abort(),43000);
@@ -215,25 +250,22 @@
       if(label&&pending===ctrl)label.textContent=seconds(performance.now()-t.start);
     },200);
     try{
-      const payload={question:q,previous,preference,match:result.answer.slice(0,180)};
-      if(result.deliberate&&prior?.result&&!prior.result.deliberate)payload.from=prior.result.evidence.slice(0,260);
       const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Yanyuan':'1','X-Campus-Pass':pass},body:JSON.stringify(payload),signal:ctrl.signal,credentials:'omit',cache:'no-store',redirect:'error'});
       if(ctrl!==pending)return;
       if(res.status===401){pass='';preference='auto';t.online=false;t.reason='locked';return}
-      if(res.status===429){t.reason='minute';return}
-      if(!res.ok)throw Error();
       const data=await res.json();
       if(ctrl!==pending)return;
+      if(res.status===429){t.reason=['day','attempts'].includes(data.reason)?data.reason:'minute';return}
+      if(!res.ok){t.reason=Object.hasOwn(reasons,data.reason)?data.reason:'upstream';return}
       t.thinking=data.thinking===true;
-      if((data.mode==='deepseek'||data.mode==='weighed') && typeof data.answer==='string'&&data.answer.trim()){
-        t.answer=data.answer;t.mode=data.mode;
+      if(['agent','clarify','deepseek','weighed'].includes(data.mode)&&typeof data.answer==='string'&&data.answer.trim()){
+        t.answer=data.answer.trim();t.mode=data.mode;t.view=serverView(data);
       }else if(data.mode==='planned'&&typeof data.resolved==='string'&&data.resolved.length<=180){
-        t.resolved=data.resolved;
-        t.result=window.campusLookup(t.resolved,prior?.online?prior.result:null);
+        t.result=window.campusLookup(data.resolved,prior?.online?prior.result:null);
         t.answer=t.result.answer;t.mode='planned';
-      }else if(data.mode==='clarify'&&typeof data.answer==='string'){
-        t.answer=data.answer;t.mode='clarify';
-      }else t.reason=data.reason||'upstream';
+      }else if(data.mode==='local'&&data.reason==='computed'){
+        if(typeof data.answer==='string'&&data.answer.trim()){t.answer=data.answer;t.view=serverView(data)}
+      }else t.reason=Object.hasOwn(reasons,data.reason)?data.reason:'unverified';
     }catch{if(pending===ctrl)t.reason=ctrl.signal.aborted?'timeout':'upstream'}
     finally{
       clearTimeout(timer);clearInterval(t.tick);
@@ -253,6 +285,24 @@
     el('unlock').addEventListener('submit',unlock);
     const input=el('input');
     input.value=draft;resize(input);
+    el('log').addEventListener('click',async event=>{
+      const button=event.target.closest('[data-yy-copy]');
+      if(!button)return;
+      const article=button.closest('article');
+      const text=[article.querySelector('p').textContent,...Array.from(article.querySelectorAll('.yy-open'),node=>node.querySelector('strong').textContent+' · '+node.querySelector('.yy-fact').textContent)].join('\n');
+      try{
+        await navigator.clipboard.writeText(text);
+        button.textContent='已复制';
+      }catch{
+        const selection=window.getSelection(),range=document.createRange();
+        range.selectNodeContents(article.querySelector('p'));
+        const last=article.querySelector('.yy-results');
+        if(last)range.setEndAfter(last);
+        selection.removeAllRanges();selection.addRange(range);
+        button.textContent='已选中，请手动复制';
+      }
+      setTimeout(()=>{button.textContent='复制回答'},2500);
+    });
     input.addEventListener('input',()=>{input.setCustomValidity('');draft=input.value;resize(input)});
     input.addEventListener('keydown',e=>{
       if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
@@ -277,5 +327,10 @@
     }
   }
   window.addEventListener('pagehide',lock);
-  window.YanAssistant={tpl,mount,icon:()=>''};
+  function compose(text){
+    if(draft.trim()&&draft!==text&&!window.confirm('要用这条提问替换尚未发送的草稿吗？'))return false;
+    draft=clip(text,180);
+    return true;
+  }
+  window.YanAssistant={tpl,mount,compose,icon:()=>''};
 })();

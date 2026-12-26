@@ -27,7 +27,7 @@
 .yy-exchange+.yy-exchange{margin-top:20px}
 .yy-question{max-width:91%;width:fit-content;overflow-wrap:anywhere;border-radius:12px 12px 2px 12px;background:var(--pine);color:#fffdf7;padding:8px 14px;margin:0 0 12px auto}
 .yy-attribution{font-size:.875rem;color:var(--muted);margin-bottom:4px}
-.yy-exchange p{white-space:pre-line;line-height:1.78}
+.yy-exchange p{white-space:pre-line;line-height:1.78;overflow-wrap:anywhere}
 .yy-refs{display:flex;flex-wrap:wrap;gap:2px 17px;margin:5px 0}
 .yy-refs a{display:inline-flex;align-items:center;gap:3px;color:var(--red);text-decoration-color:#cda392}
 .yy-chat.engaged .yy-compose{border-top:1px solid var(--line)}
@@ -46,7 +46,7 @@
   .yy-chat .yy-examples button{font-size:.9rem}
   .yy-privacy button{margin-top:-4px}
   .yy-chat.engaged .yy-examples{gap:2px 12px}
-  .yy-chat.engaged .yy-examples button{min-height:30px}
+  .yy-chat.engaged .yy-examples button{min-height:44px}
   .yy-compose{padding-block:9px 13px}
 }
 
@@ -73,7 +73,7 @@
 .yy-chat [role=log]{max-height:clamp(325px,54vh,630px);scrollbar-gutter:stable}
 .yy-chat [role=log]:focus-visible{outline-offset:-2px}
 .yy-refs:empty{display:none}
-.yy-chat.engaged .yy-examples button{display:inline-flex;align-items:center}
+.yy-chat.engaged .yy-examples button{display:inline-flex;align-items:center;line-height:1.6;min-height:40px;max-width:100%;padding-block:4px}
 .yy-chat.engaged .yy-examples{margin-bottom:6px}
 .yy-chat:not(.engaged) .yy-chat-head{background-position:64% 29%;padding-block:17px 25px}
 @media(max-width:700px){
@@ -83,7 +83,6 @@
   .yy-chat:not(.engaged) .yy-examples{margin-bottom:13px}
   .yy-rec{align-items:flex-start;gap:6px}
   .yy-map{font-size:0;min-width:32px;justify-content:center}
-  .yy-chat.engaged .yy-examples{max-height:80px;overflow-y:auto}
   .yy-chat .yy-intro p{max-width:65%;font-size:.96rem}
 }
 
@@ -99,16 +98,15 @@
 @keyframes yy-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.yy-working:before{animation:none}}
 .yy-note{font-size:.9rem;color:var(--red);margin:3px 0 9px}
-.yy-check{margin:8px 0;color:var(--muted);font-size:.93rem}
-.yy-check summary{color:var(--pine);cursor:pointer;padding:4px 0;width:fit-content}
-.yy-check p{margin:5px 0 0;padding:2px 0 2px 12px;border-left:2px solid var(--hair)}
 .yy-chat.engaged .yy-privacy{margin-top:6px}
 @media(max-width:700px){
-  .yy-chat .yy-method button{padding:4px 10px;flex:1}
+  .yy-chat .yy-method button{padding:4px 6px;flex:1;min-height:40px}
+  .yy-chat .yy-mode{font-size:.82rem;gap:5px}
+  .yy-chat .yy-toolbar{gap:6px}
+  .yy-chat .yy-clear{font-size:.85rem}
   .yy-method:not([hidden]){display:flex;margin-top:8px}
   .yy-chat [role=log]{max-height:45svh}
   .yy-chat .yy-privacy{font-size:.81rem}
-  .yy-chat.engaged .yy-examples{max-height:65px}
   .yy-working{column-gap:8px}
 }
 

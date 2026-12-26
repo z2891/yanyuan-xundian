@@ -23,7 +23,7 @@
   const dishes=['麻辣烫','煲仔饭','素食','火锅','清真','米粉','西餐','小北面包','合利屋','面食','主食售卖点','淮扬菜','粤菜','包子','烧麦','粥'];
   const except=/(?:除了?|非|排除|别去|不(?:太)?(?:想|要|能|再|考虑|去|吃|爱|喜欢|算|选|去吃|太爱|打算|方便|可以|含|接受|喜欢吃)){1,4}(?:去|吃|选|的|考虑)?$/;
   function timeAt(q,prev) {
-    const m=q.match(timeRE);
+    const m=q.replace(/学[一五](?=[0-9一二两三四五六七八九十零〇])/g,'食堂').match(timeRE);
     const delay=q.match(delayRE);
     const relative=delay&& !/[点时][0-9一二三四五六七八九十]+分钟/.test(q)&&(delay[2]&&delay[2]!=='左右'||/走|骑|路上|路程|再过|再等|晚|推迟|延迟|等|提前/.test(delay[0]));
     let at=null,now=false;
@@ -31,7 +31,7 @@
       let hour=asNumber(m[1]);
       const tail=m[3];
       const min=m[2]?+m[2]:tail==='半'?30:tail==='一刻'?15:tail==='三刻'?45:asNumber(tail);
-      if(hour>23||min>59||min<0||hour<0)return {invalid:true};
+      if(!Number.isFinite(hour+min)||hour>23||min>59||min<0||hour<0)return {invalid:true};
       const pm=evening.test(q)&&!(lunch.test(q)&&hour>=10&&!/下午|晚上|深夜|今晚|夜里|傍晚|晚间/.test(q))||lunch.test(q)&&hour<6||(!morning.test(q)&&!lunch.test(q)&&!/^0\d/.test(m[1])&&prev?.at>=720);
       if(pm&&hour>0&&hour<12&&!/^0\d/.test(m[1]))hour+=12;
       if(hour===12&&/凌晨|半夜|午夜|晚上十二|晚上12/.test(q))hour=0;
@@ -90,7 +90,8 @@
     if(id==='xueyi'){
       add('早餐','06:50','08:30','',place.timetable.tip);
       if(!holiday){
-        add('中厅早餐值班餐','08:30','09:15','','节假日除外');
+        add('中厅早餐值班餐','08:30','09:00','','节假日除外');
+        add('中厅早餐值班餐','09:00','09:15','','两份校方资料分别列至 09:00 和 09:15，请先确认',true);
         add('中厅午间值班餐','13:00','13:30','','节假日除外');
         add('中厅晚间值班餐','18:30','19:00','','节假日除外');
       }
@@ -219,10 +220,10 @@
       answer+=(first.uncertain?'可先问':endOnly&&early?'开餐较早的是':'优先看')+label(first)+'，'+range(first);
       if(!endOnly&&first.end-at<=90)answer+='，'+(first.uncertain?'距延时上限还有 ':'距收餐还有 ')+(first.end-at)+' 分钟';
       answer+='。';
-      if(first.uncertain)answer+='请先确认当天是否延时供应。';
+      if(first.uncertain)answer+=first.id==='xueyi'?'校方开闭餐表列至 09:00，食堂介绍列至 09:15，请先确认。':'请先确认当天是否延时供应。';
       if(!endOnly&&first.end-at<=10)answer+='时间紧，需留出路程和排队时间。';
       if(chosen.length&&absent.length)answer+=absent.slice(0,2).map(a=>names[a.id]+a.detail).join('，')+'。';
-      if(show[1] && (scope.length>1||endOnly||show[0].end-at<=10))answer+=label(show[1])+(early&&endOnly?clock(show[1].start)+' 起':show[1].uncertain?'可延至 '+clock(show[1].end):'到 '+clock(show[1].end))+'。';
+      if(show[1] && (scope.length>1||endOnly||show[0].end-at<=10||/备选|备用|其他选择|第二家|第二个/.test(q)))answer+='备选看'+label(show[1])+(early&&endOnly?clock(show[1].start)+' 起':show[1].uncertain?'可延至 '+clock(show[1].end):'到 '+clock(show[1].end))+'。';
     }else if(!absent.length)answer+='没有查到符合条件的供餐窗口。';
     if(!main.length&&!dish&&!level&&!restricted&&avoid.includes('麻辣烫')&&!endOnly&&at>=1320&&at<1350)
       answer+='排除学五可能延时的麻辣烫后，没有查到其他符合条件的窗口。';
@@ -245,7 +246,7 @@
       ...(!endOnly&&at<1350&&main.length?['再走 10 分钟还赶得上吗？']:[]),
       ...(at>=1200&&at<1320?['那 22:10 呢？']:[]),
       ...(ctx.pick&&ids.length?['其他食堂呢？']:[]),
-      ...(main[0]?.uncertain?['不吃麻辣烫呢？']:[]),
+      ...(main[0]?.uncertain&&main[0]?.id==='xuewu'?['不吃麻辣烫呢？']:[]),
       ...(endOnly?['现在还能去哪吃饭？']:[]),
       '明早 7:00 有哪些食堂？','家园和农园午餐哪家收得晚？'
     ])].filter(s=>s.replace(/\s+/g,'')!==q).slice(0,3);
@@ -253,4 +254,6 @@
       evidence:[answer,...cards.map(c=>c.title+' '+c.detail+' '+c.tag)].join('\n')};
   }
   window.mealPlanner=mealPlanner;
+  // 到达时段筛选与校园问答共享同一份开闭餐规则。
+  window.mealWindows=windows;
 })();
